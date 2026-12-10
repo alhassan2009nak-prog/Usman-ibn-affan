@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized Firebase administrator account allowed to manage cloud-synced portal snapshots and public announcements.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["SUPER_ADMIN", "ACADEMIC_OFFICER", "FINANCE_OFFICER"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "PortalSnapshot": {
+      "title": "PortalSnapshot",
+      "description": "Encrypted/summary cloud backup record created by an authorized administrator.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "summaryTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "studentCount": {
+          "type": "integer"
+        },
+        "resultCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "summaryTitle", "studentCount", "resultCount", "createdAt", "updatedAt"]
+    },
+    "PublicAnnouncement": {
+      "title": "PublicAnnouncement",
+      "description": "Published school announcement mirrored to Firestore for cloud availability.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Exam", "Resumption", "Results", "Fees", "Admissions", "General"]
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorUid", "title", "category", "body", "published", "createdAt", "updatedAt"]
+    },
+    "ConnectionCheck": {
+      "title": "ConnectionCheck",
+      "description": "Read-only connection verification document at /test/connection.",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": ["ok"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Trusted administrator roster keyed by Firebase Auth UID."
+    },
+    "/portal_snapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/PortalSnapshot" },
+      "description": "Administrator-owned cloud backup metadata snapshots."
+    },
+    "/public_announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/PublicAnnouncement" },
+      "description": "Official published announcements readable publicly when published=true and writable only by verified admins."
+    },
+    "/test/{docId}": {
+      "schema": { "$ref": "#/entities/ConnectionCheck" },
+      "description": "Startup Firestore connectivity probe document."
+    }
+  }
+}

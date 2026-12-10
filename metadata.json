@@ -1,0 +1,6 @@
+{
+  "name": "Usman Ibn Affan – Alwasiyya Student Portal",
+  "description": "Student management and academic portal for Usman Ibn Affan Alwasiyya. Knowledge, Character and Excellence.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

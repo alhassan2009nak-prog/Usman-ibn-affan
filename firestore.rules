@@ -1,0 +1,127 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() && request.auth.token.email == 'ahsrad9@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAdminMember(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.role in ['SUPER_ADMIN', 'ACADEMIC_OFFICER', 'FINANCE_OFFICER']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPortalSnapshot(data) {
+      return data.keys().hasAll(['ownerId', 'summaryTitle', 'studentCount', 'resultCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'summaryTitle', 'studentCount', 'resultCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.summaryTitle is string && data.summaryTitle.size() >= 1 && data.summaryTitle.size() <= 160
+        && data.studentCount is int && data.studentCount >= 0 && data.studentCount <= 1000000
+        && data.resultCount is int && data.resultCount >= 0 && data.resultCount <= 5000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['authorUid', 'title', 'category', 'body', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['authorUid', 'title', 'category', 'body', 'published', 'createdAt', 'updatedAt'])
+        && isValidId(data.authorUid)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.category in ['Exam', 'Resumption', 'Results', 'Fees', 'Admissions', 'General']
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 3000
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(adminUid)
+        && isValidAdminMember(incoming(), adminUid)
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(adminUid)
+        && isValidAdminMember(incoming(), adminUid)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'email'])
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(adminUid) && adminUid != request.auth.uid;
+    }
+
+    match /portal_snapshots/{snapshotId} {
+      allow get: if isSignedIn() && isValidId(snapshotId) && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isAdmin()
+        && isValidId(snapshotId)
+        && isValidPortalSnapshot(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(snapshotId)
+        && isValidPortalSnapshot(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['summaryTitle', 'studentCount', 'resultCount', 'updatedAt'])
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(snapshotId);
+    }
+
+    match /public_announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'body', 'published', 'updatedAt'])
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+  }
+}
